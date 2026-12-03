@@ -46,20 +46,20 @@ Pin 7 - Weight button
 Pin 8 - Menu button
 
 
-2x6 Male socket layout
--------
-FDB97531
-ECA86420
----[]---
+HDR2X5-2.54 Socket
+-----
+A8642
+97531
+--U--
 
-2x6 Male      SN74HCT245N   Bread Machine
-Pin 0                       ground Black 
-Pin 1                       5V Red
-Pin 2         A0            RunReset button 
-Pin 3         A1            Minus button 
-Pin 4         A2            Plus button 
-Pin 5         A3            Bake Colour button
-Pin 6         A4            Menu button 
+2x5 Male      SN74HCT245N   Bread Machine
+Pin 1                       ground Black 
+Pin 2                       5V Red
+Pin 3         A0            RunReset button 
+Pin 4         A1            Minus button 
+Pin 5         A2            Plus button 
+Pin 6         A3            Bake Colour button
+Pin 7         A4            Menu button 
 
 
 SN74HCT245N 3V to 5V level shifter
