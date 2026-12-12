@@ -27,5 +27,6 @@ Check how the button pressing sequence on your bread machine to represent the fo
 7. Bake Colour
 8. Weight.
 9. Minus.
+    
 Then adjust the corresponding constants and the codes in the 
 startInstructionSequence and the endInstructionSequence on how these buttons are pressed.
