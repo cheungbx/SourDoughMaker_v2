@@ -135,15 +135,15 @@ Set to 0 if that function is not implemented.
 */
 
 //  --- menu function number for Diesaroom bread maker (makes big 1.5Kg bread)
-const int Menu_Knead   = 1;  
-const int Menu_Proof   = 0; 
-const int Menu_Bake    = 14;
+const int Menu_Knead   = 1 - 1;  
+const int Menu_Proof   = 0 -1;  // not implemented
+const int Menu_Bake    = 14 - 1;
 //
 
 /*  --- menu function number for Donlim  bread maker (makes small 750g bread)
-const int Menu_Knead   = 8;  
-const int Menu_Proof   = 10; 
-const int Menu_Bake    = 14;
+const int Menu_Knead   = 8 - 1;  
+const int Menu_Proof   = 10 -1; 
+const int Menu_Bake    = 14 - 1;
 */
 
 
@@ -357,9 +357,9 @@ void shortPress(int pin, int numberOfTimes) {
 
   for (int i = 0; i < numberOfTimes; i++) {
     digitalWrite(pin, LOW);
-    delay(150);
+    delay(200);
     digitalWrite(pin, HIGH);
-    delay(150);
+    delay(200);
   }
 }
 
@@ -371,9 +371,9 @@ void longPress(int pin) {
   }
 
   digitalWrite(pin, LOW);
-  delay(2000);
+  delay(3000);
   digitalWrite(pin, HIGH);
-  delay(500);
+  delay(1000);
 }
 
 void executeWeightSequence() {
@@ -435,7 +435,7 @@ void startInstructionSequence(InstructionType type) {
     case TYPE_KNEAD:
       shortPress(RunResetPin, 1);
       longPress(RunResetPin);
-      shortPress(MenuPin, Menu_Knead -1);    
+      shortPress(MenuPin, Menu_Knead);    
       shortPress(MinusPin, 10);  
       shortPress(RunResetPin);
       break;
@@ -533,8 +533,6 @@ void endInstructionSequence(InstructionType type) {
     case TYPE_DEGAS:
       shortPress(RunResetPin);
       longPress(RunResetPin);
-      shortPress(MenuPin, Menu_Knead);    
-      shortPress(MinusPin, 9);  
       shortPress(RunResetPin);
       delay(30000); // turn the paddle for 30 seconds to simulate the folding action during degas
       shortPress(RunResetPin);
