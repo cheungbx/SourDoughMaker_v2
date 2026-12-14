@@ -60,7 +60,7 @@ typedef int32_t s32_t;
 #pragma GCC diagnostic pop 
 
 // --- Configuration Flags & Constants ---
-const char* release_version = "2.2";
+const char* release_version = "2.0";
 const int DebugLevel = 2; 
 
 // --- OLED Display Configurations ---
@@ -219,6 +219,12 @@ long currentStepRemainingSec = 0;
 // Sub-step and Maximum Duration Tracking Variables
 long currentSubStepSec = 0; 
 
+// Non-blocking degas paddle folding state variables
+bool degasFoldingActive = false;
+unsigned long degasFoldStartMillis = 0;
+unsigned long degasFoldLastTickMillis = 0;
+const unsigned long DEGAS_FOLD_DURATION_MS = 30000UL;
+
 // Spinning indicator
 const char spinner[] = {'/', '-', '\\', '|'};
 int spinnerIdx = 0;
@@ -263,11 +269,11 @@ String getFormattedTimeHMS(long totalSeconds);
 String getPinName(int pin);
 void shortPress(int pin, int numberOfTimes = 1);
 void longPress(int pin);
-void waitNonBlockingMs(unsigned long durationMs);
 void moveToNextInstruction();
 bool parseAndValidateProfile(String input, String &outFormatted, String &outError);
 void startInstructionSequence(InstructionType type);
 void endInstructionSequence(InstructionType type);
+void finishDegasFoldingSequence();
 void updateOLEDDisplay();
 void executeStopSequence();
 
@@ -377,16 +383,6 @@ void longPress(int pin) {
   delay(1000);
 }
 
-// Non-blocking wait helper that yields to the ESP8266 Wi-Fi/TCP stack so web pages do not hang
-void waitNonBlockingMs(unsigned long durationMs) {
-  unsigned long waitStart = millis();
-  while ((unsigned long)(millis() - waitStart) < durationMs) {
-    yield();
-    ESP.wdtFeed();
-    delay(10);
-  }
-}
-
 void executeWeightSequence() {
   if (DebugLevel >= 1) {
     printLogHeader();
@@ -431,6 +427,7 @@ void executeStopSequence() {
     printLogHeader();
     Serial.println("Execution Routing -> Starting sequence for Stop command:");
   }
+  degasFoldingActive = false;
   shortPress(RunResetPin, 1);
   longPress(RunResetPin);
 }
@@ -486,8 +483,10 @@ void endInstructionSequence(InstructionType type) {
       shortPress(MenuPin, Menu_Knead);    
       shortPress(MinusPin, 9);  
       shortPress(RunResetPin);
-      waitNonBlockingMs(30000UL); // turn the paddle for 30 seconds to simulate the folding action during degas
-      longPress(RunResetPin);
+      // Non-blocking 30s wait handled in loop() so web status & timer stay live
+      degasFoldingActive = true;
+      degasFoldStartMillis = millis();
+      degasFoldLastTickMillis = millis();
       break;
 
     case TYPE_STOP:
@@ -545,15 +544,21 @@ void endInstructionSequence(InstructionType type) {
       shortPress(RunResetPin);
       longPress(RunResetPin);
       shortPress(RunResetPin);
-      waitNonBlockingMs(30000UL); // turn the paddle for 30 seconds to simulate the folding action during degas
-      shortPress(RunResetPin);
-      longPress(RunResetPin);
+      // Start 30-second paddle folding timer without blocking loop() or web status updates
+      degasFoldingActive = true;
+      degasFoldStartMillis = millis();
+      degasFoldLastTickMillis = millis();
       break;
 
     case TYPE_STOP:
     default:
       break;
   }
+}
+
+void finishDegasFoldingSequence() {
+  shortPress(RunResetPin);
+  longPress(RunResetPin);
 }
 // --end of code for Diesaroom bread maker (makes big 1.5Kg bread)
 
@@ -1088,7 +1093,17 @@ String generateHtml() {
   // State 2: RUNNING_STEP or DONE
   else {
     html += "<h3>" + breadName + "</h3>";
-    html += "<p style='text-align:left; font-weight:bold; margin-bottom:5px;'>Status: " + String(currentState == DONE ? "Sourdough Done" : (isPaused ? "Paused" : "Running")) + "</p>";
+    String statusText = "Running";
+    if (currentState == DONE) {
+      statusText = "Sourdough Done";
+    } else if (isPaused) {
+      statusText = "Paused";
+    } else if (degasFoldingActive) {
+      unsigned long elapsedMs = millis() - degasFoldStartMillis;
+      long foldRemainingSec = (elapsedMs >= DEGAS_FOLD_DURATION_MS) ? 0L : (long)((DEGAS_FOLD_DURATION_MS - elapsedMs + 999UL) / 1000UL);
+      statusText = "Running (Degas Folding " + String(foldRemainingSec) + "s)";
+    }
+    html += "<p style='text-align:left; font-weight:bold; margin-bottom:5px;'>Status: " + statusText + "</p>";
     
     for (int i = 0; i < instructionCount; i++) {
       if (i < currentStepIdx) {
@@ -1539,6 +1554,7 @@ void moveToNextInstruction() {
   loopCounter = 0;
   stepActive = false;
   currentSubStepSec = 0;
+  degasFoldingActive = false;
 
   if (currentStepIdx >= instructionCount) {
     currentState = DONE;
@@ -1591,6 +1607,7 @@ void loop() {
     if (currentState == MENU_SELECTION && isConfirmed) {
       saveSettingsToEEPROM();
       isPaused = false;
+      degasFoldingActive = false;
       
       currentState = RUNNING_STEP;
       currentStepIdx = 0;
@@ -1686,6 +1703,22 @@ void loop() {
     triggerDisplayUpdate = true;
   }
 
+  // Non-blocking 30-second degas folding timer check
+  if (degasFoldingActive) {
+    if (currentMillis - degasFoldLastTickMillis >= 1000UL) {
+      degasFoldLastTickMillis = currentMillis;
+      triggerDisplayUpdate = true;
+    }
+    if (currentMillis - degasFoldStartMillis >= DEGAS_FOLD_DURATION_MS) {
+      degasFoldingActive = false;
+      finishDegasFoldingSequence();
+      if (currentStepRemainingSec <= 0) {
+        moveToNextInstruction();
+      }
+      return;
+    }
+  }
+
   // Dynamic Instruction Execution Router
   ProfileInstruction inst = instructions[currentStepIdx];
 
@@ -1749,17 +1782,21 @@ void loop() {
         currentSubStepSec = 0;
       }
 
-      if (currentStepRemainingSec > 0 && currentSubStepSec >= maxPeriod) {
-        endInstructionSequence(inst.type);
-        startInstructionSequence(inst.type);
-        currentSubStepSec = 0;
-      }
-
-      if (currentStepRemainingSec <= 0) {
-        if (currentSubStepSec < maxPeriod) {
+      if (!degasFoldingActive) {
+        if (currentStepRemainingSec > 0 && currentSubStepSec >= maxPeriod) {
           endInstructionSequence(inst.type);
+          startInstructionSequence(inst.type);
+          currentSubStepSec = 0;
         }
-        moveToNextInstruction();
+
+        if (currentStepRemainingSec <= 0) {
+          if (currentSubStepSec < maxPeriod) {
+            endInstructionSequence(inst.type);
+          }
+          if (!degasFoldingActive) {
+            moveToNextInstruction();
+          }
+        }
       }
       break;
     }
