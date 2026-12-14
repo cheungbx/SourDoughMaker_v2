@@ -1,0 +1,269 @@
+Sourdough Maker Change Log.  
+Logs of Prompts sends to Gemini AI.
+
+\*Release 1.1
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes and code snippets for modified sections.
+
+\*1 add a const for release\_version, and set this version to “1.1”. Append this version to the title in the web page or the logs.   
+\*2 at the start of the program once this device successfully connected to the WIFI If debuglevel \>=1 log the SSID and IP address of this device before any client connection.   
+\*3 When a user device has connected to this device, If debugLevel 1, logs the IP address of the user’s device.  
+\*4 This code was written to handle both ServoMode if the ServoMode const is set to true, and Digital I/O mode if the ServoMode const is set to false. Convert this program to only handle digital I/O mode, and remove all codes written for ServoMode. 
+
+\*Release 1.2
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes and code snippets for modified sections.
+
+\*1 assign a stable pin on the ESP8266  for the “drop” function for the interface with the bread machine.   
+\*2 add the Drop function to the web page for menu selection following the Knead function, options are 0,1. 0 means skip this function during the sourdough process, 1 means execute it one time.  
+\*3 update the sourdough process to execute the drop function after the Knead function has finished, by shortpressing the drop pin 1 time. No need for any longpress function. No need for multiple cycles nor cycle time.  Add the usual debug messages when drop function is executed.
+
+**\*Release 1.2**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes and code snippets for modified sections.  
+\*1 Change the web page from fixed functions and options to a free form input of multiple lines of Sourdough instructions (the Sourdough profile) as follows:
+
+**\*  The menu selection process:**  
+**\*  Display heading “Billy Sourdough” followed by the release and version.**  
+**On the next line display  total time in hh:mm:ss format (hh \=hour, mm=minute, ss=second) of the Sourdough process  dynamically updated as calculated from  the list of Sourdough  instructions, or the remainingTime once Sourdough  has started.** 
+
+**\* Provide HTML Multiline line input box for input for multiple lines of Sourdough instructions ( the Sourdough  profile) and perform input  validation with the following rule:**  
+**The first line is the breadName of max 50 characters (truncated to 50 if length of breadName \> 50).**  
+**Followed by maximum 10 lines of Sourdough Instructions in this format : “functionName  hh:mm:ss” or “functionName Option” where:**   
+**“functioName” is one of the following functions or options n the Sourdough process (case insensitive):**  
+**Colour or Color, Knead, Drop, Degas, Proof, Rest, Bake.**  
+**If functionName is Knead, Degas, Proof, Rest or Bake, it must be followed by “hh:mm:ss”  which is Time in hours, minutes and seconds.**  
+**If functionName is Drop, it must not be followed by anything.**   
+**if functionName is Colour or Color, it must be followed by the option  Light, Medium or Dark.**
+
+**Refer to this  example for a valid coffee Sourdough  profile:**  
+**Pain de Campagne (France)**  
+**Knead 00:30:00**  
+**Drop**   
+**Degas 01:00:00**  
+**Proof 00:25:00**  
+**Rest  04:00:00**  
+**Colour Dark**  
+**Bake 01:30:00**
+
+* **At program start, the previous Sourdough profile will be restored from EEPROM to populate the input box above to be edited by user.**  
+* **Once a user clicks the “Confirm” button,  the system will validate it, and syntax errors will be highlighted  with the appropriate  error message on the web page.**  
+* **If syntax error exists, the input box will be unlocked for the user to edit.**  
+* **If there are no syntax errors, the Sourdough  profile will be reformatted in proper format, e.g. trimming any unwanted lines, or spaces.The Edit button and the Confirm button will be displayed.**   
+* **Users can either  click the “Run” button to start the Sourdough process, or click the “Edit” button to edit the Sourdough  profile further.**   
+* **When the “Run” button is clicked, the Sourdough profile will be saved into EEPROM. The Sourdough process will start.**
+
+* Each line **of Sourdough Instruction will be processed in turn. The whole instruction will be  highlighted in blue and locked down (do not allow edit). The hh:mm:ss will be displayed as the remaining time in mm:ss of that instruction that changes dynamically as the Sourdough Instruction is processed.**  
+* **For the lines of Sourdough instructions not yet processed, they will be displayed with the functionName in front , followed by  and editable hh:mm:ss field. and the Update button. User can change the values of hh:mm:ss and click the update button to confirm the new value. Once updated, the total remaining time will be updated dynamically.**
+
+**\*Release 1.3**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes and code snippets for modified sections.
+
+\*1 Some functions of the bread machine can only operate for a maximum period. Modify the code such that  if the time required for each roasting instructions exceeds this this maximum period, the initiation and ending sequences must be repeated multiple times until the time required by the Sourdough instruction ends. The ending sequences need to be repeated once again at the end of the roasting instruction unless the ending time  of the instruction is also the ending time of the maximum period.
+
+Here are the maximum period  for the functions that require modifications :  
+Maximum period for Knead is 1680 seconds  
+Starting sequence for Knead:  
+ 	  shortPress(RunResetPin, 1);  
+        longPress(RunResetPin);  
+        shortPress(MenuPin, 7);      
+        shortPress(MinusPin, 10);    
+        shortPress(RunResetPin);  
+Ending sequence for Knead:  
+        longPress(RunResetPin);
+
+Maximum period for Degas is 1680 seconds  
+Starting sequence for Degas:  
+        None.		  
+Ending sequence for Degas:  
+ 	  shortPress(RunResetPin, 1);  
+        longPress(RunResetPin);  
+        shortPress(MenuPin, 7);      
+        shortPress(MinusPin, 10);    
+        shortPress(RunResetPin);  
+	  Delay 5 seconds;  
+        longPress(RunResetPin);
+
+Maximum period for Proof is 3480 seconds  
+Starting sequence for Proof:  
+        shortPress(MenuPin, 7);      
+        shortPress(MinusPin, 10);    
+        shortPress(RunResetPin);  
+Ending sequence for Proof:  
+        longPress(RunResetPin);
+
+Maximum period for Bake is 3480 seconds  
+Starting sequence for Bake:  
+        shortPress(MenuPin, 13);      
+        shortPress(MinusPin, 10);    
+        shortPress(RunResetPin);  
+Ending sequence for Bake:  
+        longPress(RunResetPin);
+
+When modifying the codes, structure the code to avoid repeating the starting sequence codes in multiple places.
+
+Keep the logic intact for Drop, Colour and Rest
+
+Refer to the attached code:  
+On the web page that is shown after confirm is clicked, arrange the following buttons as follows, each on it's own line:   
+Run  
+Edit  
+Seperator  
+Restart  
+Seperator  
+Erase Settings  
+Switch to 
+
+create a new debug sketch to test the following pins:   
+// \--- Stable Pin Assignments \---  
+const int RunResetPin \= D1; // GPIO5  
+const int MinusPin    \= D2; // GPIO4  
+const int DropPin     \= D5; // GPIO14  
+const int MenuPin     \= D6; // GPIO12  
+const int ColourPin   \= D7; // GPIO13
+
+When program start set all pins to high.  
+Then in the loop, turn each pin to low status for 0.5 seconds in tur  
+Log  which  pin is being turned low.
+
+**\*Release 1.4**
+
+**Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.** 
+
+**Produce the fully updated source code, followed by an explanation of changes**
+
+**\*1 Change Pin Reassignment of  `DropPin` from `D5` to `D0` (GPIO16) to completely eliminate the I2C SCL bus collision.** 
+
+**\*2 Assign Pin  D4 as SDA (GPIO2) and D5 as SCL (GPIO14) for the I2C SSD1306. Set it up to display the following at program start , do not wait until the WIFI connectivity is set up : (no subheading required for each item)**
+
+**Title “Billy Sourdough” followed by release and version no.**
+
+**Separator**
+
+**If standalone mode, display “Standalone ” followed by the SSID, on the next line show the IP address of this device (no subheading)**
+
+**if WIFI mode, display “WIFI ” followed by the SSID of the WIFI router to be connected to, on the next line shows the IP address assigned to this device (no subheading)**
+
+**one blank line.**
+
+**A status either Input, Confirm, Running, or Done (no sub heading), on the same line followed by a time in hh:mm:ss format. The time is either the Total time (if in input/confirm/done mode) or the Remaining time (if in running mode) . This time needs to be dynamically updated, again no subheading).**
+
+**e.g. Input 00:30:00**
+
+**The Instruction number/Total number of instructions, followed by the  current instruction and the remaining time for that instruction: e.g. 1/7 Knead 00:29:30.**
+
+**\*Release 1.5**
+
+**Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.** 
+
+**Produce the fully updated source code, followed by an explanation of changes**
+
+\*1 Remove the  Drop function.
+
+\*2 Reassign the GPIO pin used for dropPin to weightPin. 
+
+\*3 Add two new command options  to  the Sourdough instruction.  
+Weight xxxx  \-   xxxx an be either Light or Heavy (case insensitive).  
+Menu nn \- nn can be from 1 to 18\.
+
+When executing the weight command  in the instruction \- store the Weight option in a variable weightOption for later reference.
+
+When executing  the menu command in the instruction  use the following sequences:
+
+Starting sequence for Menu command::  
+        shortPress(MenuPin, nn);   
+  if weightOption \== Light, shortPress(weightPin);  
+  if BakeColour \== Dark, shortPress(weightPin,2) else if BakeColour \== Light, shortPress(weightPin,1);
+
+        shortPress(RunResetPin);  
+Ending sequence for Menu command:  
+	  None.
+
+**\*Release 1.6**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes
+
+\*1 Add a Stop command to the list of Sourdough instructions. When Stop is executed, execute the following:  
+Starting sequence for Stop command::  
+ shortPress(RunResetPin);  
+ longPress(RunResetPin);
+
+Ending sequence for Stop command:  
+	  None.  
+\*2 In the Roasting state,  on the web page , move the restart button to the next line. Add a new line with the Stop button in between the line of Pause button and the line of Restart button.   
+When the stop button is pressed, display “confirm to Stop” button. If pressed, execute the stop sequence above,  abort the current Sourdough process, return to the unconfirmed  input state.
+
+**\*3 why the WIFI set up page shows “2Billy Sourdough” as title instead of “Billy Sourdough” ?**
+
+**\*Release 1.7**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes
+
+\*1 When roasting started, do not lock the current instruction, allow the time of the current instruction to be edited. Then dynamically update the total remaining time and the remaining time of this instructions. this may also require changing the no. of cycles already culated for Knead, Degas, Proof and Bake function. Completed instructions continue to be locked. and do not allow editing.
+
+**\*Release 1.8**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes
+
+\*1 if the current state is running,  Rearrange the OLED display spacing to fit all the info below:  
+“Billy Sourdough” followed by release and version  
+Seperator  
+current status (no subheading) followed by the total remaining time. e.g. “Running 09:22:30”
+
+The current instructions and the next 3 instructions to be executed, each on its own line, roll it up as each instruction is completed, with the following format.
+
+n/m aaaaa hh:mm:ss   e.g “1/6 Knead 00:30:00” 
+
+where   
+aaaaa is the command/function   
+n is the current instruction number  
+m is the total number of instructions.  
+hh:mm:ss is the time from the current roasting instruction in hour minute second format.
+
+**\*Release v20**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes
+
+Add a “test” button to the main web page. When this button is pressed, show a new page with “Test” followed by a horizontal separator and the following buttons.
+
+When the button is pressed, carry out the corresponding action.
+
+Buttons		Action
+
+RunReset		shortPress(RunResetPin)
+
+RunResetLong		longPress(RunResetPin)
+
+Minus			shortPress(MinusPin
+
+Menu			shortPress(MenuPin)
+
+Colour			shortPress(ColourPin)
+
+Weight   		shortPress(WeightPin)
+
+Display a “Return” button at the bottom. When pressed, return back to the main web page.
+
+  
+
+
+**\*Release v21**
+
+Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
+Produce the fully updated source code, followed by an explanation of changes
+
+Refer to the statement in line 537:      delay(30000); // turn the paddle for 30 seconds to simulate the folding action during degas
+
+There is a problem that this delay 30 seconds is blocking the web page status update.
+
+Change the code such that the web page’s timing and status is updated while waiting for the 30 seconds.
+
