@@ -138,6 +138,8 @@ Set to 0 if that function is not implemented.
 const int Menu_Knead   = 1 - 1;  
 const int Menu_Proof   = 0 -1;  // not implemented
 const int Menu_Bake    = 14 - 1;
+const int FoldingTime = 30000;
+
 //
 
 /*  --- menu function number for Donlim  bread maker (makes small 750g bread)
@@ -223,7 +225,7 @@ long currentSubStepSec = 0;
 bool degasFoldingActive = false;
 unsigned long degasFoldStartMillis = 0;
 unsigned long degasFoldLastTickMillis = 0;
-const unsigned long DEGAS_FOLD_DURATION_MS = 30000UL;
+const unsigned long DEGAS_FOLD_DURATION_MS = 30000UL; // 30 seconds;
 
 // Spinning indicator
 const char spinner[] = {'/', '-', '\\', '|'};
@@ -276,6 +278,7 @@ void endInstructionSequence(InstructionType type);
 void finishDegasFoldingSequence();
 void updateOLEDDisplay();
 void executeStopSequence();
+long getExtraDegasFoldSecForInstruction(const ProfileInstruction &inst);
 
 // --- Time Formatter Helper ---
 String getFormattedTimeHMS(long totalSeconds) {
@@ -288,11 +291,36 @@ String getFormattedTimeHMS(long totalSeconds) {
   return String(buf);
 }
 
+// Helper to determine max operational duration per cycle (in seconds)
+long getMaxPeriodForType(InstructionType type) {
+  switch (type) {
+    case TYPE_KNEAD: return 1680;
+    case TYPE_DEGAS: return 1680;
+    case TYPE_PROOF: return 3480;
+    case TYPE_BAKE:  return 3480;
+    default:        return 0;
+  }
+}
+
+// Helper to calculate extra DEGAS_FOLD_DURATION_MS seconds incurred during a DEGAS instruction
+long getExtraDegasFoldSecForInstruction(const ProfileInstruction &inst) {
+  if (inst.type != TYPE_DEGAS || inst.durationSec <= 0) {
+    return 0;
+  }
+  long maxPeriod = getMaxPeriodForType(TYPE_DEGAS);
+  long foldDurationSec = (long)(DEGAS_FOLD_DURATION_MS / 1000UL);
+  long cycles = (inst.durationSec + maxPeriod - 1) / maxPeriod;
+  return cycles * foldDurationSec;
+}
+
 long calculateTotalDurationSec() {
   long total = 0;
   for (int i = 0; i < instructionCount; i++) {
     if (instructions[i].type != TYPE_COLOUR && instructions[i].type != TYPE_WEIGHT && instructions[i].type != TYPE_MENU && instructions[i].type != TYPE_STOP) {
       total += instructions[i].durationSec;
+      if (instructions[i].type == TYPE_DEGAS) {
+        total += getExtraDegasFoldSecForInstruction(instructions[i]);
+      }
     }
   }
   return total;
@@ -303,9 +331,30 @@ long calculateTotalRemainingSec() {
     return calculateTotalDurationSec();
   }
   long remaining = currentStepRemainingSec;
+  if (currentStepIdx >= 0 && currentStepIdx < instructionCount && instructions[currentStepIdx].type == TYPE_DEGAS) {
+    if (degasFoldingActive) {
+      unsigned long elapsedMs = millis() - degasFoldStartMillis;
+      long foldRemainingSec = (elapsedMs >= DEGAS_FOLD_DURATION_MS) ? 0L : (long)((DEGAS_FOLD_DURATION_MS - elapsedMs + 999UL) / 1000UL);
+      remaining += foldRemainingSec;
+      if (currentStepRemainingSec > 0) {
+        long maxPeriod = getMaxPeriodForType(TYPE_DEGAS);
+        long foldDurationSec = (long)(DEGAS_FOLD_DURATION_MS / 1000UL);
+        long futureCycles = (currentStepRemainingSec + maxPeriod - 1) / maxPeriod;
+        remaining += futureCycles * foldDurationSec;
+      }
+    } else if (currentStepRemainingSec > 0) {
+      long maxPeriod = getMaxPeriodForType(TYPE_DEGAS);
+      long foldDurationSec = (long)(DEGAS_FOLD_DURATION_MS / 1000UL);
+      long remainingCycles = (currentStepRemainingSec + maxPeriod - 1) / maxPeriod;
+      remaining += remainingCycles * foldDurationSec;
+    }
+  }
   for (int i = currentStepIdx + 1; i < instructionCount; i++) {
     if (instructions[i].type != TYPE_COLOUR && instructions[i].type != TYPE_WEIGHT && instructions[i].type != TYPE_MENU && instructions[i].type != TYPE_STOP) {
       remaining += instructions[i].durationSec;
+      if (instructions[i].type == TYPE_DEGAS) {
+        remaining += getExtraDegasFoldSecForInstruction(instructions[i]);
+      }
     }
   }
   return remaining;
@@ -562,17 +611,6 @@ void finishDegasFoldingSequence() {
 }
 // --end of code for Diesaroom bread maker (makes big 1.5Kg bread)
 
-
-// Helper to determine max operational duration per cycle (in seconds)
-long getMaxPeriodForType(InstructionType type) {
-  switch (type) {
-    case TYPE_KNEAD: return 1680;
-    case TYPE_DEGAS: return 1680;
-    case TYPE_PROOF: return 3480;
-    case TYPE_BAKE:  return 3480;
-    default:        return 0;
-  }
-}
 
 // --- String Parsing and Profile Validation Helper ---
 bool parseAndValidateProfile(String input, String &outFormatted, String &outError) {
