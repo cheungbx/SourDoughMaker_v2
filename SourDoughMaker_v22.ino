@@ -296,10 +296,10 @@ String getFormattedTimeHMS(long totalSeconds) {
 /* Dolim bread machine - Helper to determine max operational duration per cycle (in seconds)
 long getMaxPeriodForType(InstructionType type) {
   switch (type) {
-    case TYPE_KNEAD: return 1800;
-    case TYPE_DEGAS: return 1800;
-    case TYPE_PROOF: return 3600;
-    case TYPE_BAKE:  return 3600;
+    case TYPE_KNEAD: return 1800 - 120;
+    case TYPE_DEGAS: return 1800 - 120;
+    case TYPE_PROOF: return 3600 - 120;
+    case TYPE_BAKE:  return 3600 - 120;
     default:        return 0;
   }
 }
@@ -308,10 +308,10 @@ long getMaxPeriodForType(InstructionType type) {
 //  Diesaroom bread maker (makes big 1.5Kg bread) - Helper to determine max operational duration per cycle (in seconds)
 long getMaxPeriodForType(InstructionType type) {
   switch (type) {
-    case TYPE_KNEAD: return 1800;
-    case TYPE_DEGAS: return 1800;
-    case TYPE_PROOF: return 3600;
-    case TYPE_BAKE:  return 5400;
+    case TYPE_KNEAD: return 1800 - 120;
+    case TYPE_DEGAS: return 1800 - 120;
+    case TYPE_PROOF: return 3600 - 120;
+    case TYPE_BAKE:  return 5400 - 120;
     default:        return 0;
   }
 }
@@ -591,7 +591,7 @@ void startInstructionSequence(InstructionType type) {
       shortPress(MenuPin, Menu_Bake);  
       shortPress(MinusPin, 12); // set bake time to max time: 1 hour 30 minutes.  
       executeBakeColourSequence();
-      shortPress(RunResetPin);
+      shortPress(RunResetPin,2);
       break;
 
     case TYPE_DEGAS:

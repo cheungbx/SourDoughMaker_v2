@@ -1,5 +1,70 @@
-Sourdough Maker Change Log.  
-Logs of Prompts sends to Gemini AI.
+Sourdough Maker Change Log.
+
+**Release 1.0 \- Initial AI prompt**
+
+You are an expert embedded systems engineer specializing in ESP8266 microcontrollers, physical automation using servo motors, and asynchronous web servers. Your task is to generate a complete, production-ready Arduino firmware (\`.ino\`) file for a Wi-Fi-enabled Sourdough Bread Machine Automation Engine.
+
+\#\#\# 1\. Hardware Architecture & Pin Mapping  
+\*   \*\*Target MCU:\*\* ESP8266 (NodeMCU/Wemos D1 Mini layout).  
+\*   \*\*Peripherals:\*\* 4 Servos or 4 Direct Digital Outputs mapping to existing hardware tactile buttons.  
+\*   \*\*Hardware Toggle Switch:\*\* \`const bool ServoMode\` determines operation behavior:  
+    \*   \`true\`: Servos attach to physical pins. A "Press" writes \`90°\` (active), delays, and reverts to \`0°\` (resting).  
+    \*   \`false\`: Pins are configured as standard digital outputs. Active state drops \`LOW\` (closed-circuit) and reverts \`HIGH\` (open-circuit).  
+\*   \*\*Stable Pin Mapping:\*\*  
+    \*   \`MenuPin\` \= D1 (GPIO5)  
+    \*   \`MinusPin\` \= D2 (GPIO4)  
+    \*   \`RunResetPin\` \= D6 (GPIO13)  
+    \*   \`ColourPin\` \= D7 (GPIO12)
+
+\#\#\# 2\. Third-Party Stack Mitigation & Compilation Standards  
+\*   \*\*Include Order Dependency:\*\* Core includes must declare first: \`\<Arduino.h\>\`, \`\<ESP8266WiFi.h\>\`, \`\<EEPROM.h\>\`, and \`\<Servo.h\>\`.  
+\*   \*\*Legacy Library Overrides:\*\* Explicitly define unsigned/signed aliases (\`u8\_t\`, \`u16\_t\`, \`u32\_t\`, \`s32\_t\`) globally to protect against core framework compilation breaks.  
+\*   \*\*Compiler Warning Suppressions:\*\* Wrap \`\#include \<ESPAsyncTCP.h\>\` and \`\#include \<ESPAsyncWebServer.h\>\` using GCC diagnostic pragmas to ignore \`-Wunused-parameter\` alerts natively stemming from the underlying stack.
+
+\#\#\# 3\. Architecture & Functional Parameters  
+\*   \*\*Simulation / Test Flag:\*\* Introduce \`const bool testRun\`. When \`true\`, time scaling steps down so \`1 minute \= 1 second\` for rapid integration debugging. When \`false\`, structural clock cycles process at a real \`1 minute \= 60000ms\` scale.  
+\*   \*\*Engine States:\*\* Implement an operational state machine using an enum: \`WIFI\_CONFIG\_AP\`, \`MENU\_SELECTION\`, \`KNEADING\`, \`DEGAS\`, \`HOTPROOF\`, \`PROOF\`, \`BAKE\`, and \`DONE\`.  
+\*   \*\*Bake Color Configuration:\*\* Track color choices (\`LIGHT \= 0\`, \`MEDIUM \= 1\`, \`DARK \= 2\`).  
+\*   \*\*Time Parameters:\*\* Configurable time blocks: Knead (minutes), Degas (minutes), HotProof (hours, float value), Proof (hours, float value), and Bake (minutes). Calculate and track total dynamic time remaining.
+
+\#\#\# 4\. Robust EEPROM Memory Footprint (128 Bytes allocated)  
+\*   \*\*Address Space Allocations:\*\*  
+    \*   \`0\`: Configuration Validity Marker (\`0xAA\`)  
+    \*   \`1\`: Knead Duration (Minutes)  
+    \*   \`2\`: Degas Duration (Minutes)  
+    \*   \`3\`: Proof Duration (stored as total minutes divided by 10\)  
+    \*   \`4\`: Bake Duration (Minutes)  
+    \*   \`5\`: Bake Colour Selection Enum  
+    \*   \`6\`: Operation Mode State  
+    \*   \`7\`: Wi-Fi Validity Marker (\`0xBB\`)  
+    \*   \`8-39\`: Client Wi-Fi SSID String space (32 bytes max)  
+    \*   \`40-103\`: Client Wi-Fi Password String space (64 bytes max)  
+    \*   \`104\`: HotProof Duration (stored as total minutes divided by 10\)
+
+\#\#\# 5\. Multi-Mode Wi-Fi Infrastructure & Exclusive IP Session Lock  
+\*   \*\*Operation Modes:\*\* Managed via an enum (\`MODE\_NONE\`, \`MODE\_STANDALONE\`, \`MODE\_WIFI\`).  
+    \*   \`MODE\_STANDALONE\`: Initializes a localized Soft-AP access point broadcasting its SSID publicly. The SSID must be dynamically computed as \`"SourDough"\` concatenated with the last six hexadecimal digits of the ESP8266 chip's unique ID/MAC address (e.g., \`WiFi.macAddress()\` parsed or \`ESP.getChipId()\`). The access point security key is statically defined as \`"12376254"\`.  
+    \*   \`MODE\_WIFI\`: Boots in Station mode (\`WIFI\_STA\`) to connect to network credentials loaded out of EEPROM with a strict 60-second connection timeout threshold. If a timeout occurs, the system resets its structural mode back to \`MODE\_NONE\` and reboots into a Captive Setup state.  
+\*   \*\*Exclusive Session Guard:\*\* Implement an IP security gate. The very first IP address that queries the index page (\`/\`) during a session locks the endpoint (\`allowedClientIP\`). Any secondary distinct IP addresses attempting network requests during active operations receive an HTTP \`403 Access Denied\` block.
+
+\#\#\# 6\. Dynamic Asynchronous Web Control Center (Port 80\)  
+\*   \*\*Captive Mode Web Page:\*\* If engine state is \`WIFI\_CONFIG\_AP\`, render a standalone network onboarding portal with entry forms targeting SSID, Password, and target Operation Mode selection. Saves to EEPROM and restarts.  
+\*   \*\*Production Controls Web Page:\*\* If connected, present a responsive CSS dashboard that automatically polls/refreshes the system state every 3 seconds via native Javascript.  
+    \*   \*Inputs:\* Provide HTML select dropdown menus for color choices and recipe durations. Changing values invokes synchronous background query routes (\`/set?k=30\`, etc.) and triggers an auto-calculation update. Dropdowns must append \`disabled\` attributes once operations progress past \`MENU\_SELECTION\`.  
+    \*   \*Action Controls:\* Provide intuitive paths for \`/run\`, \`/pause\` (resumes ongoing processes cleanly), and \`/reset\` (triggers immediate core hardware reset). Include a dual-confirmation safety button structure for clearing settings (\`/erase\_all\`) and switching runtime modes (\`/switch\_mode\`) to prevent accidental user clicks.
+
+\#\#\# 7\. Physical Automation Subroutines  
+\*   \*\*Tactile Hardware Execution Logic:\*\* Real-world control actions translate time blocks using mechanical cycles. The physical bread machine button mapping logic relies on pressing and holding the native buttons to clear its built-in memory states before signaling steps:  
+    \*   \*\*Kneading Phase:\*\* Long-press \`RunResetPin\` to clear memory. Short-press \`MenuPin\` 7 times, short-press \`MinusPin\` 10 times to adjust the built-in timer downward, then short-press \`RunResetPin\` to execute. Runs in maximum 30-minute block loop segments.  
+    \*   \*\*Degas Phase:\*\* Long-press \`RunResetPin\`. Short-press \`MenuPin\` 7 times, short-press \`MinusPin\` 9 times, then short-press \`RunResetPin\`. Runs in maximum 30-minute block loop segments.  
+    \*   \*\*Proof Phase:\*\* Long-press \`RunResetPin\`. Invoke the \*\*Bake Colour Signal Routine\*\* (Short-press \`ColourPin\` 1 time for DARK, 2 times for LIGHT, 0 times for MEDIUM). Short-press \`MenuPin\` 9 times, short-press \`MinusPin\` 10 times, then short-press \`RunResetPin\`. Runs in maximum 60-minute block loop segments.  
+    \*   \*\*Rest Phase:\*\* Long-press \`RunResetPin\` to clear default tracking and sleep through the native cycle length.  
+    \*   \*\*Bake Phase:\*\* Long-press \`RunResetPin\`. Invoke the \*\*Bake Colour Signal Routine\*\*. Short-press \`MenuPin\` 13 times, short-press \`MinusPin\` 10 times, then short-press \`RunResetPin\`. Runs in maximum 60-minute block loop segments.
+
+\#\#\# 8\. Strict Logging Architecture & Layout Constraints  
+\*   \*\*Debug Sanitization:\*\* Enclose hardware logging profiles into categorical scopes governed by \`DebugLevel\` parameters (\`DebugLevel \>= 1\` and \`DebugLevel \>= 2\`).  
+\*   \*\*Duplicate Loop Suppression:\*\* Inside the asynchronous loop sequence, log changes utilizing comparative historical variables (\`lastLoggedState\`, \`lastLoggedStep\`, \`lastLoggedLoop\`). Suppress looping log readouts if indices do not change between clock increments.  
+\*   \*\*Initial Boot Sign-Off Guard:\*\* At the very start of the \`if (DebugLevel \>= 1)\` conditional logic inside \`setup()\`, execute a dedicated for-loop block printing \*\*exactly 10 lines\*\* of the terminal separator \`"=================================================="\` out to the \`Serial\` interface before any other diagnostic text profiles print.
 
 \*Release 1.1
 
@@ -10,15 +75,6 @@ Produce the fully updated source code, followed by an explanation of changes and
 \*2 at the start of the program once this device successfully connected to the WIFI If debuglevel \>=1 log the SSID and IP address of this device before any client connection.   
 \*3 When a user device has connected to this device, If debugLevel 1, logs the IP address of the user’s device.  
 \*4 This code was written to handle both ServoMode if the ServoMode const is set to true, and Digital I/O mode if the ServoMode const is set to false. Convert this program to only handle digital I/O mode, and remove all codes written for ServoMode. 
-
-\*Release 1.2
-
-Refer to the attached code. This is the ESP8266 Sourdough maker project. Do not include any ESP32 codes. Keep all previously defined log messages intact, do not try to streamline the code by removing any of the serial.print statements and debug messages.   
-Produce the fully updated source code, followed by an explanation of changes and code snippets for modified sections.
-
-\*1 assign a stable pin on the ESP8266  for the “drop” function for the interface with the bread machine.   
-\*2 add the Drop function to the web page for menu selection following the Knead function, options are 0,1. 0 means skip this function during the sourdough process, 1 means execute it one time.  
-\*3 update the sourdough process to execute the drop function after the Knead function has finished, by shortpressing the drop pin 1 time. No need for any longpress function. No need for multiple cycles nor cycle time.  Add the usual debug messages when drop function is executed.
 
 **\*Release 1.2**
 
@@ -34,15 +90,13 @@ Produce the fully updated source code, followed by an explanation of changes and
 **The first line is the breadName of max 50 characters (truncated to 50 if length of breadName \> 50).**  
 **Followed by maximum 10 lines of Sourdough Instructions in this format : “functionName  hh:mm:ss” or “functionName Option” where:**   
 **“functioName” is one of the following functions or options n the Sourdough process (case insensitive):**  
-**Colour or Color, Knead, Drop, Degas, Proof, Rest, Bake.**  
+**Colour or Color, Knead, Degas, Proof, Rest, Bake.**  
 **If functionName is Knead, Degas, Proof, Rest or Bake, it must be followed by “hh:mm:ss”  which is Time in hours, minutes and seconds.**  
-**If functionName is Drop, it must not be followed by anything.**   
 **if functionName is Colour or Color, it must be followed by the option  Light, Medium or Dark.**
 
-**Refer to this  example for a valid coffee Sourdough  profile:**  
+**Refer to this  example for a valid Sourdough  profile:**  
 **Pain de Campagne (France)**  
 **Knead 00:30:00**  
-**Drop**   
 **Degas 01:00:00**  
 **Proof 00:25:00**  
 **Rest  04:00:00**  
@@ -67,7 +121,7 @@ Produce the fully updated source code, followed by an explanation of changes and
 \*1 Some functions of the bread machine can only operate for a maximum period. Modify the code such that  if the time required for each roasting instructions exceeds this this maximum period, the initiation and ending sequences must be repeated multiple times until the time required by the Sourdough instruction ends. The ending sequences need to be repeated once again at the end of the roasting instruction unless the ending time  of the instruction is also the ending time of the maximum period.
 
 Here are the maximum period  for the functions that require modifications :  
-Maximum period for Knead is 1680 seconds  
+Maximum period for Knead is 1800 \- 120 seconds  
 Starting sequence for Knead:  
  	  shortPress(RunResetPin, 1);  
         longPress(RunResetPin);  
@@ -77,7 +131,7 @@ Starting sequence for Knead:
 Ending sequence for Knead:  
         longPress(RunResetPin);
 
-Maximum period for Degas is 1680 seconds  
+Maximum period for Degas is 1800 \- 120 seconds  
 Starting sequence for Degas:  
         None.		  
 Ending sequence for Degas:  
@@ -89,7 +143,7 @@ Ending sequence for Degas:
 	  Delay 5 seconds;  
         longPress(RunResetPin);
 
-Maximum period for Proof is 3480 seconds  
+Maximum period for Proof is 3600 \- 120 seconds  
 Starting sequence for Proof:  
         shortPress(MenuPin, 7);      
         shortPress(MinusPin, 10);    
@@ -97,7 +151,7 @@ Starting sequence for Proof:
 Ending sequence for Proof:  
         longPress(RunResetPin);
 
-Maximum period for Bake is 3480 seconds  
+Maximum period for Bake is 3600 \- 120 seconds  
 Starting sequence for Bake:  
         shortPress(MenuPin, 13);      
         shortPress(MinusPin, 10);    
@@ -107,7 +161,7 @@ Ending sequence for Bake:
 
 When modifying the codes, structure the code to avoid repeating the starting sequence codes in multiple places.
 
-Keep the logic intact for Drop, Colour and Rest
+Keep the logic intact for Colour and Rest
 
 Refer to the attached code:  
 On the web page that is shown after confirm is clicked, arrange the following buttons as follows, each on it's own line:   
@@ -123,7 +177,6 @@ create a new debug sketch to test the following pins:
 // \--- Stable Pin Assignments \---  
 const int RunResetPin \= D1; // GPIO5  
 const int MinusPin    \= D2; // GPIO4  
-const int DropPin     \= D5; // GPIO14  
 const int MenuPin     \= D6; // GPIO12  
 const int ColourPin   \= D7; // GPIO13
 
@@ -137,9 +190,7 @@ Log  which  pin is being turned low.
 
 **Produce the fully updated source code, followed by an explanation of changes**
 
-**\*1 Change Pin Reassignment of  `DropPin` from `D5` to `D0` (GPIO16) to completely eliminate the I2C SCL bus collision.** 
-
-**\*2 Assign Pin  D4 as SDA (GPIO2) and D5 as SCL (GPIO14) for the I2C SSD1306. Set it up to display the following at program start , do not wait until the WIFI connectivity is set up : (no subheading required for each item)**
+**\*1 Assign Pin  D4 as SDA (GPIO2) and D5 as SCL (GPIO14) for the I2C SSD1306. Set it up to display the following at program start , do not wait until the WIFI connectivity is set up : (no subheading required for each item)**
 
 **Title “Billy Sourdough” followed by release and version no.**
 
@@ -163,9 +214,9 @@ Log  which  pin is being turned low.
 
 **Produce the fully updated source code, followed by an explanation of changes**
 
-\*1 Remove the  Drop function.
+\*1 N/A.
 
-\*2 Reassign the GPIO pin used for dropPin to weightPin. 
+\*2 Assign D0 GPI16 pin to weightPin. 
 
 \*3 Add two new command options  to  the Sourdough instruction.  
 Weight xxxx  \-   xxxx an be either Light or Heavy (case insensitive).  
