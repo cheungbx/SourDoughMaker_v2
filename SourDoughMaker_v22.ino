@@ -135,6 +135,7 @@ Set to 0 if that function is not implemented.
 */
 
 //  --- menu function number for Diesaroom bread maker (makes big 1.5Kg bread)
+const bool highActive = true;
 const int Menu_Knead   = 1 - 1;  
 const int Menu_Proof   = 0 -1;  // not implemented
 const int Menu_Bake    = 14 - 1;
@@ -143,6 +144,7 @@ const int FoldingTime = 30000;
 //
 
 /*  --- menu function number for Donlim  bread maker (makes small 750g bread)
+const bool highActive = false;
 const int Menu_Knead   = 8 - 1;  
 const int Menu_Proof   = 10 -1; 
 const int Menu_Bake    = 14 - 1;
@@ -291,13 +293,25 @@ String getFormattedTimeHMS(long totalSeconds) {
   return String(buf);
 }
 
-// Helper to determine max operational duration per cycle (in seconds)
+/* Dolim bread machine - Helper to determine max operational duration per cycle (in seconds)
 long getMaxPeriodForType(InstructionType type) {
   switch (type) {
-    case TYPE_KNEAD: return 1680;
-    case TYPE_DEGAS: return 1680;
-    case TYPE_PROOF: return 3480;
-    case TYPE_BAKE:  return 3480;
+    case TYPE_KNEAD: return 1800;
+    case TYPE_DEGAS: return 1800;
+    case TYPE_PROOF: return 3600;
+    case TYPE_BAKE:  return 3600;
+    default:        return 0;
+  }
+}
+*/
+
+//  Diesaroom bread maker (makes big 1.5Kg bread) - Helper to determine max operational duration per cycle (in seconds)
+long getMaxPeriodForType(InstructionType type) {
+  switch (type) {
+    case TYPE_KNEAD: return 1800;
+    case TYPE_DEGAS: return 1800;
+    case TYPE_PROOF: return 3600;
+    case TYPE_BAKE:  return 5400;
     default:        return 0;
   }
 }
@@ -403,7 +417,7 @@ void computeDynamicAPProperties() {
   }
 }
 
-// --- Dynamic Pin Press Actions ---
+
 void shortPress(int pin, int numberOfTimes) {
   if (DebugLevel >= 2) {
     printLogHeader();
@@ -412,9 +426,11 @@ void shortPress(int pin, int numberOfTimes) {
   }
 
   for (int i = 0; i < numberOfTimes; i++) {
-    digitalWrite(pin, LOW);
+    if (highActive) 
+      digitalWrite(pin, HIGH); else   digitalWrite(pin, LOW);
     delay(200);
-    digitalWrite(pin, HIGH);
+    if (highActive) 
+      digitalWrite(pin, LOW); else   digitalWrite(pin, HIGH);
     delay(200);
   }
 }
@@ -426,11 +442,14 @@ void longPress(int pin) {
     Serial.println(getPinName(pin));
   }
 
-  digitalWrite(pin, LOW);
+  if (highActive) 
+      digitalWrite(pin, HIGH); else   digitalWrite(pin, LOW);
   delay(3000);
-  digitalWrite(pin, HIGH);
+  if (highActive) 
+      digitalWrite(pin, LOW); else   digitalWrite(pin, HIGH);
   delay(1000);
 }
+
 
 void executeWeightSequence() {
   if (DebugLevel >= 1) {
@@ -569,7 +588,8 @@ void startInstructionSequence(InstructionType type) {
       break;
    
     case TYPE_BAKE:
-      shortPress(MenuPin, Menu_Bake);    
+      shortPress(MenuPin, Menu_Bake);  
+      shortPress(MinusPin, 12); // set bake time to max time: 1 hour 30 minutes.  
       executeBakeColourSequence();
       shortPress(RunResetPin);
       break;
@@ -592,7 +612,7 @@ void endInstructionSequence(InstructionType type) {
     case TYPE_DEGAS:
       shortPress(RunResetPin);
       longPress(RunResetPin);
-      shortPress(RunResetPin);
+      shortPress(RunResetPin,2);
       // Start 30-second paddle folding timer without blocking loop() or web status updates
       degasFoldingActive = true;
       degasFoldStartMillis = millis();
@@ -1251,20 +1271,19 @@ void setup() {
   pinMode(ColourPin, OUTPUT);
   pinMode(WeightPin, OUTPUT);
 
-  digitalWrite(MenuPin, HIGH);
-  digitalWrite(MinusPin, HIGH);
-  digitalWrite(RunResetPin, HIGH);
-  digitalWrite(ColourPin, HIGH); 
-  digitalWrite(WeightPin, HIGH);
-
-/* test 
+if (highActive) {
   digitalWrite(MenuPin, LOW);
   digitalWrite(MinusPin, LOW);
   digitalWrite(RunResetPin, LOW);
   digitalWrite(ColourPin, LOW); 
   digitalWrite(WeightPin, LOW);
-*/
-
+} else {
+  digitalWrite(MenuPin, HIGH);
+  digitalWrite(MinusPin, HIGH);
+  digitalWrite(RunResetPin, HIGH);
+  digitalWrite(ColourPin, HIGH); 
+  digitalWrite(WeightPin, HIGH);
+}
 
   loadSettingsFromEEPROM();
   computeDynamicAPProperties();
