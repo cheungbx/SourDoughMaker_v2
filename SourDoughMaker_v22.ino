@@ -37,6 +37,9 @@ This code is currently modified for the Diesaroom big bread machine that require
 
 */
 
+// Define the breadmachine this program is written for
+#define MACHINE_DONLIM    true
+#define MACHINE_DIESAROOM false
 
 // 1. Core Arduino and Network includes MUST go first
 #include <Arduino.h>
@@ -60,7 +63,7 @@ typedef int32_t s32_t;
 #pragma GCC diagnostic pop 
 
 // --- Configuration Flags & Constants ---
-const char* release_version = "2.0";
+const char* release_version = "2.2";
 const int DebugLevel = 2; 
 
 // --- OLED Display Configurations ---
@@ -129,26 +132,27 @@ D0 16 WeightPin        D1 5 RunResetPin
 A0                     RX
 RST                    TX
 --------------------------
-
-Define menu number to perform the same function in your bread machine. 
-Set to 0 if that function is not implemented.
 */
 
+// Define menu number to perform the same function in your bread machine. 
+// Set to 0 if that function is not implemented.
+//  --- menu function number for Donlim  bread maker (makes small 750g bread)
+#if MACHINE_DONLIM
+const bool highActive = false; // control logic board on breadmachine directly that is low voltage active
+const int Menu_Knead   = 8 - 1;  
+const int Menu_Proof   = 10 -1; 
+const int Menu_Bake    = 14 - 1;
+#endif
+
 //  --- menu function number for Diesaroom bread maker (makes big 1.5Kg bread)
-const bool highActive = true;
+#if MACHINE_DIESAROOM
+const bool highActive = true; // control relays that are high voltage active.
 const int Menu_Knead   = 1 - 1;  
 const int Menu_Proof   = 0 -1;  // not implemented
 const int Menu_Bake    = 14 - 1;
 const int FoldingTime = 30000;
-
+#endif
 //
-
-/*  --- menu function number for Donlim  bread maker (makes small 750g bread)
-const bool highActive = false;
-const int Menu_Knead   = 8 - 1;  
-const int Menu_Proof   = 10 -1; 
-const int Menu_Bake    = 14 - 1;
-*/
 
 
 // --- ESP8266 Pin Assignments ---
@@ -293,7 +297,8 @@ String getFormattedTimeHMS(long totalSeconds) {
   return String(buf);
 }
 
-/* Dolim bread machine - Helper to determine max operational duration per cycle (in seconds)
+// Dolim bread machine - Helper to determine max operational duration per cycle (in seconds)
+#if MACHINE_DONLIM
 long getMaxPeriodForType(InstructionType type) {
   switch (type) {
     case TYPE_KNEAD: return 1800 - 120;
@@ -303,9 +308,10 @@ long getMaxPeriodForType(InstructionType type) {
     default:        return 0;
   }
 }
-*/
+#endif
 
 //  Diesaroom bread maker (makes big 1.5Kg bread) - Helper to determine max operational duration per cycle (in seconds)
+#if MACHINE_DIESAROOM
 long getMaxPeriodForType(InstructionType type) {
   switch (type) {
     case TYPE_KNEAD: return 1800 - 120;
@@ -315,6 +321,7 @@ long getMaxPeriodForType(InstructionType type) {
     default:        return 0;
   }
 }
+#endif
 
 // Helper to calculate extra DEGAS_FOLD_DURATION_MS seconds incurred during a DEGAS instruction
 long getExtraDegasFoldSecForInstruction(const ProfileInstruction &inst) {
@@ -500,8 +507,8 @@ void executeStopSequence() {
   longPress(RunResetPin);
 }
 
-/* 
----start of code for Donlim  bread maker (makes small 750g bread)
+//---start of code for Donlim  bread maker (makes small 750g bread)
+#if MACHINE_DONLIM
 void startInstructionSequence(InstructionType type) {
   switch (type) {
     case TYPE_STOP:
@@ -562,13 +569,15 @@ void endInstructionSequence(InstructionType type) {
       break;
   }
 }
----end of code for Donlim  bread maker (makes small 750g bread)
-*/
+
+void finishDegasFoldingSequence() {
+  longPress(RunResetPin);
+}
+#endif
+//---end of code for Donlim  bread maker (makes small 750g bread)
 
 
-
-
-
+#if MACHINE_DIESAROOM
 // ---start of code for Diesaroom bread maker (makes big 1.5Kg bread)
 void startInstructionSequence(InstructionType type) {
   switch (type) {
@@ -625,12 +634,13 @@ void endInstructionSequence(InstructionType type) {
   }
 }
 
+
 void finishDegasFoldingSequence() {
   shortPress(RunResetPin);
   longPress(RunResetPin);
 }
+#endif
 // --end of code for Diesaroom bread maker (makes big 1.5Kg bread)
-
 
 // --- String Parsing and Profile Validation Helper ---
 bool parseAndValidateProfile(String input, String &outFormatted, String &outError) {
